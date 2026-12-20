@@ -1,0 +1,52 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/assets _site/photos
+          cp index.html logo.svg favicon.svg logo-mark.svg _site/
+          touch _site/.nojekyll
+          cp assets/*.js assets/*.css _site/assets/
+          find . -path ./_site -prune -o -type f -name '*.b64' -print0 | while IFS= read -r -d '' f; do
+            rel="${f#./}"
+            dest="_site/${rel%.b64}"
+            mkdir -p "$(dirname "$dest")"
+            base64 -d "$f" > "$dest"
+          done
+          echo "Files in _site:"; find _site -type f | sort
+          file _site/photos/cover-1-salon-interior-waiting-area.jpg
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
